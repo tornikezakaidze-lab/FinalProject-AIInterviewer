@@ -62,3 +62,26 @@ class TurnResponse(BaseModel):
     question: str | None = None
     questions_asked: int
     topics_covered: list[Topic]
+
+
+class InterviewSummary(BaseModel):
+    department: str
+    position: str
+    routine_tasks: list[str] = Field(
+        description="ყოველდღიური ან განმეორებადი რუტინული ამოცანების სია"
+    )
+    frequency_and_time: str = Field(
+        description="რა სიხშირით სრულდება და რამდენი დრო იხარჯება"
+    )
+    systems_used: list[str] = Field(
+        description="გამოყენებული სისტემები, პროგრამები და ფაილის ფორმატები (მაგ. Excel, CRM, ელფოსტა)"
+    )
+    problems_and_bottlenecks: list[str] = Field(
+        description="გამოვლენილი პრობლემები, შეფერხებები და ადამიანური შეცდომის რისკები"
+    )
+    automation_candidates: list[str] = Field(
+        description="პროცესები, რომელთა AI-ით ავტომატიზაციაც ყველაზე პრიორიტეტულია"
+    )
+    overall_summary: str = Field(
+        description="მოკლე, ნეიტრალური და პროფესიონალური შეჯამება ქართულ ენაზე (2-4 წინადადება)"
+    )
