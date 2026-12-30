@@ -1,80 +1,110 @@
-# AI Interviewer
+# AI Interviewer — Aldagi Workflow Discovery
 
-ალდაგის AI ავტომატიზაციისა და ტრანსფორმაციის დეპარტამენტის AI Interviewer ატარებს სტრუქტურირებულ ინტერვიუს თანამშრომლის ყოველდღიური პროცესების გასაცნობად და შესაძლო ავტომატიზაციის კანდიდატების გამოსავლენად. ინტერვიუ არ არის KPI-ების ან თანამშრომლის პროდუქტიულობის შეფასება. სისტემა არ ითხოვს სახელს ან სხვა საიდენტიფიკაციო მონაცემებს; ინტერვიუს პასუხები ინახება ლოკალურად JSON ფორმატში.
+ალდაგის AI ავტომატიზაციისა და ტრანსფორმაციის დეპარტამენტის **AI Interviewer** ატარებს ადაპტურ, სტრუქტურირებულ ინტერვიუს თანამშრომლის ყოველდღიური სამუშაო პროცესების შესასწავლად და ავტომატიზაციის კანდიდატების გამოსავლენად.
+
+ინტერვიუ **არ არის** KPI-ების ან თანამშრომლის პროდუქტიულობის შეფასება. სისტემა არ ითხოვს სახელს ან სხვა პირად საიდენტიფიკაციო მონაცემებს (PII); ინახება მხოლოდ დეპარტამენტი, პოზიცია და სამუშაო პროცესების აღწერა ლოკალურად JSON ფორმატში.
+
+## ძირითადი მახასიათებლები
+
+- **ადაპტური ინტერვიუ (5–12 კითხვა):** ფარავს 6 სავალდებულო თემას (ამოცანები, სიხშირე, დრო, სისტემები, შეფერხებები, რუტინული პროცესები).
+- **მოდელის Fallback მექანიზმი:** საწყის ეტაპზე იყენებს სწრაფ მოდელს (`gemini-2.5-flash`), ხოლო ტაიმაუტის (`LLM_TIMEOUT_SECONDS`) ან შეცდომის შემთხვევაში ავტომატურად გადადის უფრო ძლიერ მოდელზე (`gemini-2.5-pro`).
+- **უსაფრთხოება და Guardrails:** Prompt Injection-ისგან დაცვა (`<პასუხი>` და `<დიალოგი>` იზოლაცია), PII ფილტრაცია და ნულოვანი ჰალუცინაციის (`Zero Fabrication`) წესები Few-shot (10 კარგი / 10 ცუდი) მაგალითებით.
+- **სტრუქტურირებული შეჯამება:** აგენერირებს Pydantic სქემით ვალიდირებულ JSON რეპორტს.
 
 ## ტექნოლოგიური სტეკი
 
-- Python 3.12
-- FastAPI
-- Pydantic V2
-- Google Gen AI SDK — Vertex AI Gemini
-- ლოკალური JSON ფაილები სესიების შესანახად
+- Python 3.12+
+- FastAPI & Uvicorn
+- Pydantic V2 & `pydantic-settings`
+- Google Gen AI SDK — Vertex AI Gemini (`europe-west1`)
+- ლოკალური JSON სესიების საცავი (`data/sessions/`)
+- `pytest` ტესტირებისთვის
 
 ## პროექტის სტრუქტურა
 
 ```text
 app/
   main.py                 FastAPI აპლიკაცია და API ენდფოინტები
-  config.py               გარემოს პარამეტრები
-  schemas.py              Pydantic მოდელები
-  llm.py                  Gemini-თან ცენტრალიზებული კავშირი
+  config.py               გარემოს პარამეტრები (Pydantic Settings)
+  schemas.py              Pydantic მოდელები (სესია, სვლები, შეჯამება)
+  llm.py                  Gemini-თან კავშირი, Retry და Timeout Fallback ლოგიკა
   services/
-    interview.py          ინტერვიუს დიალოგის ლოგიკა
-    summary.py            ინტერვიუს შეჯამება
+    interview.py          ინტერვიუს დიალოგისა და თემების კონტროლის ლოგიკა
+    summary.py            ტრანსკრიპტის სტრუქტურირებული შეჯამება
   storage/
     store.py              სესიების JSON შენახვა/წაკითხვა
-  prompts/                ინტერვიუსა და შეჯამების სისტემური პრომპტები
-  static/                 ვებ-ინტერფეისი
-tests/                    pytest ტესტები
+  prompts/
+    interviewer.txt       ინტერვიუერის სისტემური პრომპტი + 10/10 Few-shot მაგალითი
+    summary.txt           შეჯამების ანალიტიკური პრომპტი
+  static/                 ვებ-ინტერფეისი (Chat & Manager View)
+tests/
+  personas.md             6 სინთეზური სატესტო პერსონა (ალდაგის კონტექსტით)
+  test_interview.py       ინტერვიუს ნაკადისა და ლიმიტების Unit ტესტები
+  test_store.py           სესიების შენახვის Unit ტესტები
 data/
   sessions/               გაშვებისას შექმნილი სესიების JSON ფაილები
-  samples/                მაგალითების მონაცემები
 ```
 
 ## ლოკალური გაშვება
 
-PowerShell-ში, პროექტის ძირეულ დირექტორიაში:
+1. PowerShell-ში, პროექტის ძირეულ დირექტორიაში შექმენით და გაააქტიურეთ ვირტუალური გარემო:
 
 ```powershell
-py -3.12 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-`.env` ფაილში მიუთითეთ Google Cloud პროექტი და საჭირო პარამეტრები:
+2. შეავსეთ `.env` ფაილი Google Cloud პროექტის პარამეტრებით:
 
 ```dotenv
 GCP_PROJECT=your-project-id
-GCP_LOCATION=europe-west4
+GCP_LOCATION=europe-west1
 MODEL_NAME=gemini-2.5-flash
+FALLBACK_MODEL_NAME=gemini-2.5-pro
+LLM_TIMEOUT_SECONDS=15.0
 MIN_QUESTIONS=5
 MAX_QUESTIONS=12
 ```
 
-დააკონფიგურირეთ Google Cloud-ის Vertex AI ავტორიზაცია, შემდეგ გაუშვით აპლიკაცია:
+3. გაიარეთ Vertex AI ავტორიზაცია ერთ-ერთი მეთოდით:
+
+Service Account JSON გასაღებით:
+
+```powershell
+$env:GOOGLE_APPLICATION_CREDENTIALS="aldagi-vertex-key.json"
+```
+
+ან Google Cloud CLI-ით:
+
+```powershell
+gcloud auth application-default login
+```
+
+4. გაუშვით სერვერი:
 
 ```powershell
 uvicorn app.main:app --reload
 ```
 
-API დოკუმენტაცია ხელმისაწვდომია მისამართზე: <http://127.0.0.1:8000/docs>.
+Swagger UI ხელმისაწვდომია მისამართზე: <http://127.0.0.1:8000/docs>
 
 ## API ენდფოინტები
 
 | მეთოდი და მისამართი | მოთხოვნა | პასუხი |
 |---|---|---|
-| `GET /health` | მოთხოვნის ტანი არ აქვს | `{"status": "ok"}` |
+| `GET /health` | — | `{"status": "ok"}` |
 | `POST /api/interviews` | `{"department": "...", "position": "..."}` | `session_id` და პირველი `question` |
-| `POST /api/interviews/{interview_id}/answers` | `{"answer": "..."}` | `finished`, შემდეგი `question` (ან `null`), `questions_asked` და `topics_covered` |
-| `POST /api/interviews/{interview_id}/summary` | მოთხოვნის ტანი არ აქვს | სტრუქტურირებული შეჯამება: `department`, `position`, `routine_tasks`, `frequency_and_time`, `systems_used`, `problems_and_bottlenecks`, `automation_candidates`, `overall_summary` |
+| `POST /api/interviews/{interview_id}/answers` | `{"answer": "..."}` | `finished`, შემდეგი `question` (ან `null`), `questions_asked`, `topics_covered` |
+| `POST /api/interviews/{interview_id}/summary` | — | `InterviewSummary` (`department`, `position`, `routine_tasks`, `frequency_and_time`, `systems_used`, `problems_and_bottlenecks`, `automation_candidates`, `overall_summary`) |
 
-ინტერვიუს დაწყებისას `department` და `position` სავალდებულოა. პასუხის მიღებისას `answer` უნდა შეიცავდეს თანამშრომლის პასუხს. შეჯამების ენდფოინტი იღებს ინტერვიუს ID-ს მისამართის პარამეტრით.
+## ტესტირება
 
-**შენიშვნა:** მიმდინარე `app/main.py`-ში შეჯამების ენდფოინტი ჯერ არ არის დამატებული; მისი გამოძახება იმუშავებს მხოლოდ შესაბამისი მარშრუტის დამატების შემდეგ.
-
-## ტესტების გაშვება
+კოდის Unit ტესტების გაშვება:
 
 ```powershell
-pytest
+pytest -v
 ```
+
+AI დიალოგისა და ხარისხის სიმულაციური ტესტირებისთვის გამოიყენეთ `tests/personas.md`-ში აღწერილი 6 სინთეზური პერსონა.
